@@ -27,6 +27,8 @@
 /* USER CODE BEGIN Includes */
 #include "mod_oled.h"
 #include "mod_w25q128.h"
+#include "mod_at24c256.h"
+#include "mod_camera.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -98,7 +100,11 @@ void MX_FREERTOS_Init(void) {
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */
   //xTaskCreate(OLED_Task, "OLED", 256, NULL, 1, NULL);  // OLED 显示任务
-    xTaskCreate(mod_w25q128_text_Task, "OLED", 256, NULL, 1, NULL);
+    //xTaskCreate(mod_w25q128_text_Task, "OLED", 256, NULL, 1, NULL);
+	xTaskCreate(at24c256_test, "OLED", 256, NULL, 1, NULL);
+
+	/* camera: DCMI capture + ST7789 preview. 1024 words stack (~4K). */
+	xTaskCreate(camera_task, "camera", 1024, NULL, 2, NULL);
   /* USER CODE END RTOS_THREADS */
 
   /* USER CODE BEGIN RTOS_EVENTS */

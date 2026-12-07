@@ -58,6 +58,8 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
+#define ov2640_PWDN_Pin GPIO_PIN_13
+#define ov2640_PWDN_GPIO_Port GPIOC
 #define W25Q_CS_Pin GPIO_PIN_1
 #define W25Q_CS_GPIO_Port GPIOC
 #define ST_DC_Pin GPIO_PIN_5
@@ -66,6 +68,10 @@ void Error_Handler(void);
 #define ST_BLK_GPIO_Port GPIOB
 #define CYP_RST_Pin GPIO_PIN_10
 #define CYP_RST_GPIO_Port GPIOB
+#define LCD_CS_Pin GPIO_PIN_12
+#define LCD_CS_GPIO_Port GPIOB
+#define ov2640_RST_Pin GPIO_PIN_5
+#define ov2640_RST_GPIO_Port GPIOB
 
 /* USER CODE BEGIN Private defines */
 

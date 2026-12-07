@@ -52,7 +52,7 @@ void MX_GPIO_Init(void)
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(W25Q_CS_GPIO_Port, W25Q_CS_Pin, GPIO_PIN_SET);
+  HAL_GPIO_WritePin(GPIOC, ov2640_PWDN_Pin|W25Q_CS_Pin, GPIO_PIN_SET);
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(ST_DC_GPIO_Port, ST_DC_Pin, GPIO_PIN_RESET);
@@ -60,26 +60,29 @@ void MX_GPIO_Init(void)
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(GPIOB, ST_BLK_Pin|CYP_RST_Pin, GPIO_PIN_RESET);
 
-  /*Configure GPIO pin : W25Q_CS_Pin */
-  GPIO_InitStruct.Pin = W25Q_CS_Pin;
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(GPIOB, LCD_CS_Pin|ov2640_RST_Pin, GPIO_PIN_SET);
+
+  /*Configure GPIO pins : ov2640_PWDN_Pin W25Q_CS_Pin ST_DC_Pin */
+  GPIO_InitStruct.Pin = ov2640_PWDN_Pin|W25Q_CS_Pin|ST_DC_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  HAL_GPIO_Init(W25Q_CS_GPIO_Port, &GPIO_InitStruct);
+  HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
 
-  /*Configure GPIO pin : ST_DC_Pin */
-  GPIO_InitStruct.Pin = ST_DC_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
-  HAL_GPIO_Init(ST_DC_GPIO_Port, &GPIO_InitStruct);
-
-  /*Configure GPIO pins : ST_BLK_Pin CYP_RST_Pin */
-  GPIO_InitStruct.Pin = ST_BLK_Pin|CYP_RST_Pin;
+  /*Configure GPIO pins : ST_BLK_Pin CYP_RST_Pin LCD_CS_Pin */
+  GPIO_InitStruct.Pin = ST_BLK_Pin|CYP_RST_Pin|LCD_CS_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
+  /*Configure GPIO pin : ov2640_RST_Pin */
+  GPIO_InitStruct.Pin = ov2640_RST_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(ov2640_RST_GPIO_Port, &GPIO_InitStruct);
 
 }
 
