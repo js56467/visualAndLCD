@@ -5,23 +5,23 @@
 #include <stdint.h>
 
 /* ============================================================
- * mod_st7789.c  ---  Çı¶¯²ã£ºÆÁÄ»²ÎÊı¡¢³õÊ¼»¯ĞòÁĞ¡¢´°¿Ú¡¢ÌîÉ«¡¢×Ô¼ì
- * µ×²ã SPI ²Ù×÷ÔÚ bsp_st7789.c
+ * mod_st7789.c  ---  é©±åŠ¨å±‚ï¼šå±å¹•å‚æ•°ã€åˆå§‹åŒ–åºåˆ—ã€çª—å£ã€å¡«è‰²ã€è‡ªæ£€
+ * åº•å±‚ SPI æ“ä½œåœ¨ bsp_st7789.c
  *
- * ½ÓÏß£¨±¾¹¤³ÌÊµ¼ÊÅäÖÃ£©£º
+ * æ¥çº¿ï¼ˆæœ¬å·¥ç¨‹å®é™…é…ç½®ï¼‰ï¼š
  *   SCK   -> PB13   SPI2_SCK
  *   MOSI  -> PC3    SPI2_MOSI
  *   CS    -> GND
  *   DC    -> PC5    ST_DC
  *   RST   -> PB10   CYP_RST
  *   BLK   -> PB1    ST_BLK
- *   MISO  -> ²»½Ó
+ *   MISO  -> ä¸æ¥
  * ============================================================ */
 
 #define ST7789_WIDTH        240U
 #define ST7789_HEIGHT       320U
 
-/* RGB565 ³£ÓÃÑÕÉ« */
+/* RGB565 å¸¸ç”¨é¢œè‰² */
 #define ST7789_BLACK        0x0000U
 #define ST7789_WHITE        0xFFFFU
 #define ST7789_RED          0xF800U
@@ -33,19 +33,19 @@
 #define ST7789_ORANGE       0xFD20U
 #define ST7789_GRAY         0x8410U
 
-/* ±³¹â¼«ĞÔ£º¾ø´ó¶àÊıÄ£¿é¸ßµçÆ½µãÁÁ¡£
- * Èç¹ûÄãµÄÆÁÉÏµç¾ÍÁÁ¡¢À­¸ß·´¶øÃğ£¬¸Ä³É GPIO_PIN_RESET */
+/* èƒŒå…‰ææ€§ï¼šç»å¤§å¤šæ•°æ¨¡å—é«˜ç”µå¹³ç‚¹äº®ã€‚
+ * å¦‚æœä½ çš„å±ä¸Šç”µå°±äº®ã€æ‹‰é«˜åè€Œç­ï¼Œæ”¹æˆ GPIO_PIN_RESET */
 #define ST7789_BL_ON_LEVEL  GPIO_PIN_SET
 
-/* Çı¶¯²ãº¯Êı */
-void mod_st7789_init(void);                     /* ¸´Î» + ÍêÕû³õÊ¼»¯ + ÇåºÚ */
+/* é©±åŠ¨å±‚å‡½æ•° */
+void mod_st7789_init(void);                     /* å¤ä½ + å®Œæ•´åˆå§‹åŒ– + æ¸…é»‘ */
 void mod_st7789_backlight(uint8_t on);
 void mod_st7789_set_window(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2);
-void mod_st7789_fill(uint16_t color);           /* È«ÆÁÌîÉ« */
+void mod_st7789_fill(uint16_t color);           /* å…¨å±å¡«è‰² */
 void mod_st7789_fill_rect(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t color);
 void mod_st7789_show_frame(uint16_t x, uint16_t y, uint16_t w, uint16_t h,
-                           const uint8_t *rgb565_be);   /* ÏÔÊ¾Ò»Õû¿éÍ¼Ïñ */
-void mod_st7789_boot_test(void);                /* ¿ª»ú×Ô¼ì£ººìÂÌÀ¶°×ºÚ */
+                           const uint8_t *rgb565_be);   /* æ˜¾ç¤ºä¸€æ•´å—å›¾åƒ */
+void mod_st7789_boot_test(void);                /* å¼€æœºè‡ªæ£€ï¼šçº¢ç»¿è“ç™½é»‘ */
 void mod_st7789_show_bars(uint16_t x, uint16_t y, uint16_t w, uint16_t h);
 
 #endif

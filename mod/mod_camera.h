@@ -7,30 +7,30 @@
 #include "mod_st7789.h"
 
 /* ============================================================
- * mod_camera.c  ---  DCMI ²ÉÍ¼ + ÍÆÆÁ + FreeRTOS ÈÎÎñ
+ * mod_camera.c  ---  DCMI é‡‡å›¾ + æŽ¨å± + FreeRTOS ä»»åŠ¡
  *
- * Êý¾ÝÁ÷£º
- *   OV2640 --D0~D7 + PCLK/HSYNC/VSYNC--> DCMI --DMA--> ÄÚ´æ --SPI2--> ST7789
+ * æ•°æ®æµï¼š
+ *   OV2640 --D0~D7 + PCLK/HSYNC/VSYNC--> DCMI --DMA--> å†…å­˜ --SPI2--> ST7789
  *
- * ÎªÊ²Ã´Ò»Ö¡Òª 240x180£º
- *   240*320*2 = 153600 ×Ö½Ú£¬SRAM(128K) ×°²»ÏÂ£»
- *   240*180*2 =  86400 ×Ö½Ú×°µÃÏÂ£¬¶øÇÒ 240 ÕýºÃµÈÓÚÆÁ¿í£¬¹Û¸Ð×îºÃ¡£
- * 240x180 ¾ÓÖÐÏÔÊ¾£¬×óÓÒ²»Áô±ß£¬ÉÏÏÂ¸÷Áô 70px¡£
+ * ä¸ºä»€ä¹ˆä¸€å¸§è¦ 240x180ï¼š
+ *   240*320*2 = 153600 å­—èŠ‚ï¼ŒSRAM(128K) è£…ä¸ä¸‹ï¼›
+ *   240*180*2 =  86400 å­—èŠ‚è£…å¾—ä¸‹ï¼Œè€Œä¸” 240 æ­£å¥½ç­‰äºŽå±å®½ï¼Œè§‚æ„Ÿæœ€å¥½ã€‚
+ * 240x180 å±…ä¸­æ˜¾ç¤ºï¼Œå·¦å³ä¸ç•™è¾¹ï¼Œä¸Šä¸‹å„ç•™ 70pxã€‚
  * ============================================================ */
 
 #define CAM_W               OV2640_OUT_W        /* 240 */
 #define CAM_H               OV2640_OUT_H        /* 180 */
-#define CAM_PIXELS          (CAM_W * CAM_H)     /* 43200 ÏñËØ */
-#define CAM_WORDS           (CAM_PIXELS / 2U)   /* 21600 ¸ö 32 Î»×Ö = 86400 ×Ö½Ú */
+#define CAM_PIXELS          (CAM_W * CAM_H)     /* 43200 åƒç´  */
+#define CAM_WORDS           (CAM_PIXELS / 2U)   /* 21600 ä¸ª 32 ä½å­— = 86400 å­—èŠ‚ */
 
-/* ¾ÓÖÐÏÔÊ¾Ê±µÄ×óÉÏ½Ç */
+/* å±…ä¸­æ˜¾ç¤ºæ—¶çš„å·¦ä¸Šè§’ */
 #define CAM_POS_X           ((ST7789_WIDTH  - CAM_W) / 2U)      /* 0   */
 #define CAM_POS_Y           ((ST7789_HEIGHT - CAM_H) / 2U)      /* 70  */
 
 /*
- * ×Ö½ÚÐòÐÞÕý¿ª¹Ø¡£ÏÈ¶¼±£³Ö 0 ÉÕÒ»´Î£¬¿´»­ÃæÔÙ¾ö¶¨£º
- *   »­ÃæÊÇÊúÌõÎÆ¡¢Ã¿Á½¸öÏñËØÏñ»»ÁËÎ»ÖÃ -> CAM_SWAP_HALFWORDS ¸Ä 1
- *   ÐÎ×´¶Ôµ«ÑÕÉ«²»¶Ô£¨ºìµÄÏñÀ¶µÄ£©   -> CAM_SWAP_BYTES ¸Ä 1
+ * å­—èŠ‚åºä¿®æ­£å¼€å…³ã€‚å…ˆéƒ½ä¿æŒ 0 çƒ§ä¸€æ¬¡ï¼Œçœ‹ç”»é¢å†å†³å®šï¼š
+ *   ç”»é¢æ˜¯ç«–æ¡çº¹ã€æ¯ä¸¤ä¸ªåƒç´ åƒæ¢äº†ä½ç½® -> CAM_SWAP_HALFWORDS æ”¹ 1
+ *   å½¢çŠ¶å¯¹ä½†é¢œè‰²ä¸å¯¹ï¼ˆçº¢çš„åƒè“çš„ï¼‰   -> CAM_SWAP_BYTES æ”¹ 1
  */
 #define CAM_SWAP_HALFWORDS  0
 #define CAM_SWAP_BYTES      1
@@ -51,18 +51,18 @@
 #define CAM_AUTO_SWEEP      0
 #define CAM_USE_COLORBAR    0
 
-/* Çý¶¯²ãº¯Êý */
+/* é©±åŠ¨å±‚å‡½æ•° */
 void     mod_camera_init(void);
-uint8_t  mod_camera_grab(uint32_t timeout_ms);      /* 0=³É¹¦ 1=³¬Ê± 2=HAL´í */
+uint8_t  mod_camera_grab(uint32_t timeout_ms);      /* 0=æˆåŠŸ 1=è¶…æ—¶ 2=HALé”™ */
 void     mod_camera_show(uint16_t x0, uint16_t y0);
 void     mod_camera_show_centre(void);
 uint32_t mod_camera_frame_count(void);
-/* ×îÐÂÒ»Ö¡µÄÏñËØÖ¸Õë£¨RGB565£¬¹² CAM_W * CAM_H ¸ö£©£¬¸øÊÓ¾õ²ãÓÃ */
+/* æœ€æ–°ä¸€å¸§çš„åƒç´ æŒ‡é’ˆï¼ˆRGB565ï¼Œå…± CAM_W * CAM_H ä¸ªï¼‰ï¼Œç»™è§†è§‰å±‚ç”¨ */
 const uint16_t *mod_camera_frame(void);
 void     mod_camera_set_order(uint8_t order);      /* 0..3 */
 uint8_t  mod_camera_get_order(void);
 
-/* FreeRTOS ÈÎÎñ£º³õÊ¼»¯ÆÁÄ»ºÍÉãÏñÍ·£¬È»ºóÒ»Ö± ²ÉÍ¼ -> ÏÔÊ¾ */
+/* FreeRTOS ä»»åŠ¡ï¼šåˆå§‹åŒ–å±å¹•å’Œæ‘„åƒå¤´ï¼Œç„¶åŽä¸€ç›´ é‡‡å›¾ -> æ˜¾ç¤º */
 void     camera_task(void *params);
 
 #endif

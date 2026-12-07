@@ -5,43 +5,43 @@
 #include <stdint.h>
 
 /* ============================================================
- * bsp_st7789.c  ---  µ×²ã£ºÖ»¹Ü SPI ºÍ CS / DC / RST Èı¸öÒı½Å
- * ²»´øÈÎºÎÆÁÄ»²ÎÊı£¬²»´ø³õÊ¼»¯ĞòÁĞ£¬²»´øÌîÉ«
- * Çı¶¯²ãÇëÓÃ mod_st7789.h
+ * bsp_st7789.c  ---  åº•å±‚ï¼šåªç®¡ SPI å’Œ CS / DC / RST ä¸‰ä¸ªå¼•è„š
+ * ä¸å¸¦ä»»ä½•å±å¹•å‚æ•°ï¼Œä¸å¸¦åˆå§‹åŒ–åºåˆ—ï¼Œä¸å¸¦å¡«è‰²
+ * é©±åŠ¨å±‚è¯·ç”¨ mod_st7789.h
  * ============================================================ */
 
-/* SPI ¾ä±ú£¬¿É¸Ä³É±ğµÄ */
+/* SPI å¥æŸ„ï¼Œå¯æ”¹æˆåˆ«çš„ */
 #define ST7789_SPI              hspi2
 
-/* µ¥´Î´«Êä³¬Ê±£¬µ¥Î» ms */
+/* å•æ¬¡ä¼ è¾“è¶…æ—¶ï¼Œå•ä½ ms */
 #define ST7789_SPI_TIMEOUT      500U
 
 
-/* CS£ºCubeMX ÀïÒÑ¾­°Ñ PB12 ·ÖÅä³É LCD_CS ÁË£¬ËùÒÔÕâÀïÆôÓÃÓ²¼şÆ¬Ñ¡¡£
- * Èç¹ûÄãµÄÆÁÃ»ÓĞ CS ½Å£¨Ó²¼şÖ±½Ó½ÓµØ£©£¬¾Í°ÑÏÂÃæÁ½ĞĞ×¢ÊÍµô£¬
- * bsp_st7789_cs() »á×Ô¶¯±ä³É¿Õº¯Êı¡£ */
+/* CSï¼šCubeMX é‡Œå·²ç»æŠŠ PB12 åˆ†é…æˆ LCD_CS äº†ï¼Œæ‰€ä»¥è¿™é‡Œå¯ç”¨ç¡¬ä»¶ç‰‡é€‰ã€‚
+ * å¦‚æœä½ çš„å±æ²¡æœ‰ CS è„šï¼ˆç¡¬ä»¶ç›´æ¥æ¥åœ°ï¼‰ï¼Œå°±æŠŠä¸‹é¢ä¸¤è¡Œæ³¨é‡Šæ‰ï¼Œ
+ * bsp_st7789_cs() ä¼šè‡ªåŠ¨å˜æˆç©ºå‡½æ•°ã€‚ */
 #define ST7789_CS_PORT          LCD_CS_GPIO_Port
 #define ST7789_CS_PIN           LCD_CS_Pin
 
-/* DC£ºÃüÁî/Êı¾İÑ¡Ôñ£¬¸ß=Êı¾İ */
-#define ST7789_DC_PORT          GPIOC          /* PC5 (CubeMX ÀïÃ»ÓĞ ST_DC ±êÇ©ÁË) */
+/* DCï¼šå‘½ä»¤/æ•°æ®é€‰æ‹©ï¼Œé«˜=æ•°æ® */
+#define ST7789_DC_PORT          GPIOC          /* PC5 (CubeMX é‡Œæ²¡æœ‰ ST_DC æ ‡ç­¾äº†) */
 #define ST7789_DC_PIN           GPIO_PIN_5
 
-/* RST£º¸´Î»£¬µÍÓĞĞ§ */
+/* RSTï¼šå¤ä½ï¼Œä½æœ‰æ•ˆ */
 #define ST7789_RST_PORT         CYP_RST_GPIO_Port
 #define ST7789_RST_PIN          CYP_RST_Pin
 
-/* µ×²ãº¯Êı */
-void    bsp_st7789_cs(uint8_t active);          /* 1=Ñ¡ÖĞ(µÍµçÆ½) 0=ÊÍ·Å */
-void    bsp_st7789_dc(uint8_t is_data);         /* 1=Êı¾İ 0=ÃüÁî */
-void    bsp_st7789_reset(uint8_t level);        /* 1=¸ß 0=µÍ */
-void    bsp_st7789_spi_init_once(void);         /* SPI ¹Ì¶¨ 8bit£¬Ö»µ÷Ò»´Î */
-void    bsp_st7789_write_cmd(uint8_t cmd);      /* Ö»·¢ÃüÁî */
+/* åº•å±‚å‡½æ•° */
+void    bsp_st7789_cs(uint8_t active);          /* 1=é€‰ä¸­(ä½ç”µå¹³) 0=é‡Šæ”¾ */
+void    bsp_st7789_dc(uint8_t is_data);         /* 1=æ•°æ® 0=å‘½ä»¤ */
+void    bsp_st7789_reset(uint8_t level);        /* 1=é«˜ 0=ä½ */
+void    bsp_st7789_spi_init_once(void);         /* SPI å›ºå®š 8bitï¼Œåªè°ƒä¸€æ¬¡ */
+void    bsp_st7789_write_cmd(uint8_t cmd);      /* åªå‘å‘½ä»¤ */
 void    bsp_st7789_write_data(const uint8_t *buf, uint32_t len);
 void    bsp_st7789_write_cmd_data(uint8_t cmd, const uint8_t *param, uint16_t param_size);
-void    bsp_st7789_write_pixels(const uint8_t *buf, uint32_t len_bytes);  /* ×Ô¶¯²¹ 0x2C */
-void    bsp_st7789_write_raw(const uint8_t *buf, uint32_t len_bytes);  /* CS/DC ²»¶¯ */
-void    bsp_st7789_stream_begin(void);          /* ÊÖ¶¯À­ CS + ·¢ 0x2C£¬½øÈëÁ¬ĞøĞ´ */
-void    bsp_st7789_stream_end(void);            /* ½áÊøÁ¬ĞøĞ´£¬ÊÍ·Å CS */
+void    bsp_st7789_write_pixels(const uint8_t *buf, uint32_t len_bytes);  /* è‡ªåŠ¨è¡¥ 0x2C */
+void    bsp_st7789_write_raw(const uint8_t *buf, uint32_t len_bytes);  /* CS/DC ä¸åŠ¨ */
+void    bsp_st7789_stream_begin(void);          /* æ‰‹åŠ¨æ‹‰ CS + å‘ 0x2Cï¼Œè¿›å…¥è¿ç»­å†™ */
+void    bsp_st7789_stream_end(void);            /* ç»“æŸè¿ç»­å†™ï¼Œé‡Šæ”¾ CS */
 
 #endif

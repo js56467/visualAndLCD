@@ -52,9 +52,10 @@ void MX_DCMI_Init(void)
   }
   /* USER CODE BEGIN DCMI_Init 2 */
 
-  /* CubeMX ����ֵ����ȷ��SynchroMode=HARDWARE, HS=LOW, VS=LOW, PCK=RISING,
-     CaptureRate=ALL_FRAME, ExtendedDataMode=8B, JPEGMode=DISABLE����
-     ���ﲻ�ٸ����κ� Init ������ */
+  /* DCMI 各参数由 CubeMX 生成，无需在此二次覆盖：
+     SynchroMode=HARDWARE, HSPolarity=LOW, VSPolarity=HIGH, PCKPolarity=RISING,
+     CaptureRate=ALL_FRAME, ExtendedDataMode=8B, JPEGMode=DISABLE。
+     如需调整请改 CubeMX 后重新生成，不要在这里再调 HAL_DCMI_Init。 */
   /* USER CODE END DCMI_Init 2 */
 
 }
@@ -140,7 +141,7 @@ void HAL_DCMI_MspInit(DCMI_HandleTypeDef* dcmiHandle)
     HAL_NVIC_EnableIRQ(DCMI_IRQn);
   /* USER CODE BEGIN DCMI_MspInit 1 */
 
-  /* DCMI_IRQn �� CubeMX �� NVIC ��ʹ�ܣ������Ѿ����ɣ������ظ��� */
+  /* DCMI_IRQn 的优先级与使能已由 CubeMX 在上面生成，此处不再重复设置。 */
   /* USER CODE END DCMI_MspInit 1 */
   }
 }

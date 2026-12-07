@@ -2,25 +2,25 @@
 #include "bsp_sccb.h"
 
 /* ============================================================
- * bsp_sccb.c  ---  SCCB µ×²ã¶ÁÐ´£¨´¿ HAL£¬²»×öÈÎºÎÒý½ÅÅäÖÃ£©
+ * bsp_sccb.c  ---  SCCB åº•å±‚è¯»å†™ï¼ˆçº¯ HALï¼Œä¸åšä»»ä½•å¼•è„šé…ç½®ï¼‰
  *
- * Òý½Å PA8(I2C3_SCL) / PC9(I2C3_SDA) ÍêÈ«ÓÉ CubeMX Éú³ÉµÄ
- * HAL_I2C_MspInit() ¸ºÔð£¬±¾ÎÄ¼þ²»Åö GPIO£¬Ò²²»¸Ä I2C3 ²ÎÊý¡£
+ * å¼•è„š PA8(I2C3_SCL) / PC9(I2C3_SDA) å®Œå…¨ç”± CubeMX ç”Ÿæˆçš„
+ * HAL_I2C_MspInit() è´Ÿè´£ï¼Œæœ¬æ–‡ä»¶ä¸ç¢° GPIOï¼Œä¹Ÿä¸æ”¹ I2C3 å‚æ•°ã€‚
  *
- * SCCB ºÍ I2C µÄÇø±ðÖ»ÓÐÒ»µã£ºSCCB Ã»ÓÐ"ÖØ¸´ÆðÊ¼"¡£µ« HAL µÄ
- * Mem_Write / Mem_Read ÄÚ²¿¾ÍÊÇ
- *   Ð´£ºSTART + µØÖ· + ¼Ä´æÆ÷ + Êý¾Ý + STOP
- *   ¶Á£ºSTART + µØÖ· + ¼Ä´æÆ÷ + STOP£¬
- *       START + µØÖ·|1 + ¶ÁÒ»×Ö½Ú + NACK + STOP
- * ÕýºÃºÍ SCCB µÄÊµ¼Ê²¨ÐÎÒ»ÖÂ£¬ËùÒÔÄÜÖ±½ÓÓÃ¡£
+ * SCCB å’Œ I2C çš„åŒºåˆ«åªæœ‰ä¸€ç‚¹ï¼šSCCB æ²¡æœ‰"é‡å¤èµ·å§‹"ã€‚ä½† HAL çš„
+ * Mem_Write / Mem_Read å†…éƒ¨å°±æ˜¯
+ *   å†™ï¼šSTART + åœ°å€ + å¯„å­˜å™¨ + æ•°æ® + STOP
+ *   è¯»ï¼šSTART + åœ°å€ + å¯„å­˜å™¨ + STOPï¼Œ
+ *       START + åœ°å€|1 + è¯»ä¸€å­—èŠ‚ + NACK + STOP
+ * æ­£å¥½å’Œ SCCB çš„å®žé™…æ³¢å½¢ä¸€è‡´ï¼Œæ‰€ä»¥èƒ½ç›´æŽ¥ç”¨ã€‚
  * ============================================================ */
 
 extern I2C_HandleTypeDef hi2c3;
 
 #define SCCB_RETRY      3U
 
-/* Ò»´Î NAK Ö®ºó HAL µÄ hi2c3.State ¿ÉÄÜÍ£ÔÚ BUSY£¬
-   ÓÃ DeInit + MX_I2C3_Init() ¸´Î»ÍâÉè×´Ì¬¡£ */
+/* ä¸€æ¬¡ NAK ä¹‹åŽ HAL çš„ hi2c3.State å¯èƒ½åœåœ¨ BUSYï¼Œ
+   ç”¨ DeInit + MX_I2C3_Init() å¤ä½å¤–è®¾çŠ¶æ€ã€‚ */
 static void sccb_device_reset(void)
 {
     (void)HAL_I2C_DeInit(&hi2c3);
