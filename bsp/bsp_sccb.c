@@ -27,6 +27,9 @@ static void sccb_device_reset(void)
     MX_I2C3_Init();
 }
 
+/* 写一个 8 位寄存器，失败时最多重试 SCCB_RETRY 次（每次重试前复位 I2C3）。
+ * 参数：reg 寄存器地址（8 位）；val 要写入的值；
+ * 返回：0 = 成功；1 = 全部重试后仍失败。 */
 uint8_t bsp_sccb_write_reg(uint8_t reg, uint8_t val)
 {
     uint32_t i;
@@ -44,6 +47,9 @@ uint8_t bsp_sccb_write_reg(uint8_t reg, uint8_t val)
     return 1U;
 }
 
+/* 读一个 8 位寄存器，失败时最多重试 SCCB_RETRY 次（每次重试前复位 I2C3）。
+ * 参数：reg 寄存器地址（8 位）；val 输出指针，存放读到的 1 字节（不能为 NULL）；
+ * 返回：0 = 成功；1 = 入参为空或全部重试后仍失败。 */
 uint8_t bsp_sccb_read_reg(uint8_t reg, uint8_t *val)
 {
     uint32_t i;

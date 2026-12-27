@@ -28,41 +28,42 @@
 #define CAM_POS_Y           ((ST7789_HEIGHT - CAM_H) / 2U)      /* 70  */
 
 /*
- * 字节序修正开关。先都保持 0 烧一次，看画面再决定：
+ * 字节序修正开关：
  *   画面是竖条纹、每两个像素像换了位置 -> CAM_SWAP_HALFWORDS 改 1
  *   形状对但颜色不对（红的像蓝的）   -> CAM_SWAP_BYTES 改 1
  */
 #define CAM_SWAP_HALFWORDS  0
 #define CAM_SWAP_BYTES      1
 
-/* ===== DIAGNOSTIC BUILD ===== 
- * CAM_AUTO_SWEEP 1: every 3 s the byte order rotates through the 4 possible
- *   combinations, and a 24x24 marker in the top-left corner shows which one:
- *     RED   = order 0 (no swap)
- *     GREEN = order 1 (swap the two pixels inside each 32-bit word)
- *     BLUE  = order 2 (swap the two bytes inside each pixel)
- *     WHITE = order 3 (both of the above)
- *   Tell me the marker colour that produces the correct picture.
- * CAM_USE_COLORBAR 1: the sensor outputs its own internal colour bar instead
- *   of the real image. Lens / light / exposure do not matter, so if the bars
- *   look clean the whole data path (DCMI, DMA, SPI, LCD) is proven good.
- * Set BOTH back to 0 once the picture is correct.
- */
-#define CAM_AUTO_SWEEP      0
-#define CAM_USE_COLORBAR    0
-
 /* 驱动层函数 */
+/* 清零帧计数与完成标志（DCMI 取帧由 HAL 启动，这里不做外设初始化）
+ * 参数：无；返回：无 */
 void     mod_camera_init(void);
-uint8_t  mod_camera_grab(uint32_t timeout_ms);      /* 0=成功 1=超时 2=HAL错 */
+/* 采一帧 RGB565 图像到内部帧缓冲区，同步等到 DMA 完成或超时。
+ * 参数：timeout_ms 等待的最长时间（毫秒）；
+ * 返回：0=成功；1=DCMI 帧超时；2=HAL_DCMI_Start_DMA 返回错误。
+ * 注意：成功后缓冲区不再被 DMA 写入，可直接给视觉层或推屏用。 */
+uint8_t  mod_camera_grab(uint32_t timeout_ms);
+/* 把最新一帧画到屏幕的 (x0,y0) 位置，大小为 CAM_W×CAM_H（240×180）。
+ * 参数：x0, y0 屏幕左上角坐标（须保证 x0+CAM_W<=240、y0+CAM_H<=320）；
+ * 返回：无 */
 void     mod_camera_show(uint16_t x0, uint16_t y0);
+/* 把最新一帧画在屏幕正中间：相当于 mod_camera_show(CAM_POS_X, CAM_POS_Y)。
+ * 参数：无；返回：无 */
 void     mod_camera_show_centre(void);
+/* 返回从启动到现在 DCMI 完成回调累计了多少帧（用于判断采集是否在跑）
+ * 参数：无；返回：累计帧数（uint32 溢出后回绕） */
 uint32_t mod_camera_frame_count(void);
-/* 最新一帧的像素指针（RGB565，共 CAM_W * CAM_H 个），给视觉层用 */
+/* 最新一帧的像素指针（RGB565，共 CAM_W * CAM_H 个），给视觉层用；
+ * 参数：无；返回：帧缓冲首地址（不会为 NULL）；
+ * 不要在 mod_camera_grab 正在等 DMA 的时候读写这块内存。 */
 const uint16_t *mod_camera_frame(void);
-void     mod_camera_set_order(uint8_t order);      /* 0..3 */
-uint8_t  mod_camera_get_order(void);
 
-/* FreeRTOS 任务：初始化屏幕和摄像头，然后一直 采图 -> 显示 */
+/* FreeRTOS 任务入口：先完整初始化屏幕（ST7789）和摄像头（OV2640），
+ * 初始化失败时按错误码刷不同颜色并永久挂起；
+ * 成功后进入“采图 -> 推屏 -> 红色目标检测/画框”的死循环。
+ * 参数：params FreeRTOS 任务参数（当前未使用，传 NULL 即可）；
+ * 返回：无（死循环不返回）。任务栈建议至少 1024 字，优先级 2。 */
 void     camera_task(void *params);
 
 #endif

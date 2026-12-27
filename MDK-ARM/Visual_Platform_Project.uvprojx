@@ -336,7 +336,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER,STM32F407xx</Define>
               <Undefine></Undefine>
-              <IncludePath>../Core/Inc;../Drivers/STM32F4xx_HAL_Driver/Inc;../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy;../Middlewares/Third_Party/FreeRTOS/Source/include;../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2;../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F;../Drivers/CMSIS/Device/ST/STM32F4xx/Include;../Drivers/CMSIS/Include;../bsp;../mod</IncludePath>
+              <IncludePath>../Core/Inc;../Drivers/STM32F4xx_HAL_Driver/Inc;../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy;../Middlewares/Third_Party/FreeRTOS/Source/include;../Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2;../Middlewares/Third_Party/FreeRTOS/Source/portable/RVDS/ARM_CM4F;../Drivers/CMSIS/Device/ST/STM32F4xx/Include;../Drivers/CMSIS/Include;../bsp;../mod;../app</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -836,9 +836,9 @@
           <GroupName>bsp</GroupName>
           <Files>
             <File>
-              <FileName>bsp_w25q128.c</FileName>
+              <FileName>bsp_w25q16.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\bsp\bsp_w25q128.c</FilePath>
+              <FilePath>..\bsp\bsp_w25q16.c</FilePath>
             </File>
             <File>
               <FileName>bsp_at24c256.c</FileName>
@@ -855,15 +855,20 @@
               <FileType>1</FileType>
               <FilePath>..\bsp\bsp_sccb.c</FilePath>
             </File>
+            <File>
+              <FileName>bsp_motor_can.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\bsp\bsp_motor_can.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
           <GroupName>mod</GroupName>
           <Files>
             <File>
-              <FileName>mod_w25q128.c</FileName>
+              <FileName>mod_w25q16.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\mod\mod_w25q128.c</FilePath>
+              <FilePath>..\mod\mod_w25q16.c</FilePath>
             </File>
             <File>
               <FileName>mod_oled.c</FileName>
@@ -899,6 +904,26 @@
               <FileName>mod_camera.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\mod\mod_camera.c</FilePath>
+            </File>
+            <File>
+              <FileName>mod_motor.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\mod\mod_motor.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>app</GroupName>
+          <Files>
+            <File>
+              <FileName>App_Motor.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\app\App_Motor.c</FilePath>
+            </File>
+            <File>
+              <FileName>App_Camera.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\app\App_Camera.c</FilePath>
             </File>
           </Files>
         </Group>

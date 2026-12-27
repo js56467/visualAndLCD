@@ -12,24 +12,23 @@
  *
  * 接线（OV2640 模块 -> STM32F407VET6）：
  *   VCC         3.3V
- *   GND         GND         必须和 MCU 共地
- *   SCL         PB8         I2C1_SCL
- *   SDA         PB9         I2C1_SDA   （要从 PB7 挪过来）
- *   XCLK        PA8         MCO1 出 16MHz
+ *   GND         GND
+ *   SCL         PA8         I2C3_SCL
+ *   SDA         PC9         I2C3_SDA
  *   PCLK        PA6         DCMI_PIXCLK
  *   HREF/HSYNC  PA4         DCMI_HSYNC
  *   VSYNC       PB7         DCMI_VSYNC
- *   D0..D3      PC6 PC7 PC8 PC9
+ *   D0..D2      PC6 PC7 PC8
+ *   D3          PE1
  *   D4          PE4
  *   D5          PB6
  *   D6          PE5
  *   D7          PE6
- *   PWDN        PC13        低=正常工作
- *   RST         PB5         低=复位
+ *   PWDN        PC13        低=正常工作（CubeMX 配置）
+ *   RST         PE0         低=复位（CubeMX 配置）
  * ============================================================ */
 
-/* 控制脚：在 mod_ov2640_pins_init() 里运行时配置，
- * 这样 CubeMX 重新生成代码也不会把它们冲掉 */
+/* 控制脚（CubeMX gpio.c 已配置为输出，这里只引用宏） */
 #define OV2640_PWDN_PORT    ov2640_PWDN_GPIO_Port
 #define OV2640_PWDN_PIN     ov2640_PWDN_Pin
 #define OV2640_RST_PORT     ov2640_RST_GPIO_Port
@@ -52,11 +51,10 @@
  *   0 = SVGA 800x600（内部隔点采样，视野宽，细节减半）
  *   1 = SXGA 1280x1024（全像素，细节最高，视野只有感光面的 3%）
  * 切换后裁剪仍按画面中心 + 1:1 送出，屏幕像素与传感器像素一一对应。 */
-/* 是否从画面中心 1:1 裁剪：
+/* 是否从画面中心裁剪：
  *   0 = 不裁剪，整幅 800x600 压缩成 240x180
  *       (能看见全貌，细节柔和)
- *   1 = 裁中间 240x180 直出 (每屏幕像素 = 一个感光像素，
- *       但视野只剩 30%，对不准就什么都看不到) */
+ *   1 = 裁中间一块再缩成 240x180（窗口大小看下面的 CROP_W/CROP_H） */
 #define OV2640_USE_CROP          1U
 
 #define OV2640_USE_HI_RES        0U
@@ -70,33 +68,48 @@
 #endif
 /* 中心裁剪窗口：越大视野越宽、越糊；越小越清晰、视野越窄
  *   CROP = 240x180  -> 输出 240x180，1:1 不缩放，最清晰，视野 30%
- *   CROP = 480x360  -> 输出 240x180，2:1 缩放，视野 60%
+ *   CROP = 480x360  -> 输出 240x180，2:1 缩放，视野 60%（当前）
  *   CROP = 800x600  -> 输出 240x180，3.33:1 缩放，全视野，最糊
  * 必须都是 4 的倍数，这是 OV2640 的要求。 */
-#define OV2640_CROP_W        400U
-#define OV2640_CROP_H        300U
+#define OV2640_CROP_W        480U
+#define OV2640_CROP_H        360U
 
 /* 驱动层函数 */
-void    mod_ov2640_pins_init(void);
-uint8_t mod_ov2640_init(void);              /* 0=成功，其他见下 */
+/* 完整初始化 OV2640（上电时序 -> 软复位 -> 读 ID -> 写寄存器表 -> 裁剪/输出尺寸）。
+ * 参数：无
+ * 返回：0=成功；1=厂商 ID 不对；3=SCCB 不通/写失败过多 */
+uint8_t mod_ov2640_init(void);
+/* 读厂商 ID 与产品 ID。
+ * 参数：mid/pid 为输出指针（各 16 位，不能为 NULL）；
+ * 返回：0=成功；1=入参为空；2=SCCB 通信失败 */
 uint8_t mod_ov2640_read_id(uint16_t *mid, uint16_t *pid);
+/* 设 DSP 输出尺寸。
+ * 参数：width/height 输出宽高（必须是 4 的倍数）；
+ * 返回：0=成功；1=宽度不合法；2=高度不合法 */
 uint8_t mod_ov2640_set_out_size(uint16_t width, uint16_t height);
-/* DSP 开窗：在 SENSOR_W x SENSOR_H 里取 (offx,offy,crop_w,crop_h) 这块 */
+/* DSP 开窗：在 SENSOR_W x SENSOR_H 里取 (offx,offy,width,height) 这块。
+ * 参数：offx/offy 窗口左上角；width/height 窗口宽高（都须为 4 的倍数）；
+ * 返回：0=成功；1/2/3/4=宽/高/offx/offy 不合法 */
 uint8_t mod_ov2640_imagewin_set(uint16_t offx, uint16_t offy,
                                 uint16_t width, uint16_t height);
-/* 一步到位：从传感器中心取 crop_w x crop_h，再缩放成 out_w x out_h */
+/* 一步到位：从传感器中心取 crop_w x crop_h，再缩成 out_w x out_h。
+ * 参数：crop_w/crop_h 裁剪宽高；out_w/out_h 输出宽高（都须为 4 的倍数）；
+ * 返回：0=成功；5=裁剪尺寸非法；6=imagewin 失败；7=输出尺寸失败 */
 uint8_t mod_ov2640_set_crop(uint16_t crop_w, uint16_t crop_h,
                             uint16_t out_w,  uint16_t out_h);
-/* 当前裁剪窗口 */
+/* 查询当前裁剪窗口尺寸。
+ * 参数：crop_w/crop_h 输出指针（可传 NULL 表示不关心该值） */
 void    mod_ov2640_get_crop(uint16_t *crop_w, uint16_t *crop_h);
+/* 彩条测试图案开关。
+ * 参数：on 1=打开彩条；0=关闭 */
 void    mod_ov2640_set_colorbar(uint8_t on);
 
 /*
  * mod_ov2640_init() 返回值：
  *   0  成功
- *   1  厂商 ID 不对（SCCB 通了但不是 OV2640，或者 XCLK 没时钟）
- *   2  写寄存器表时 SCCB 出错
- *   3  SCCB 完全不通（查 PB8/PB9 接线、I2C1 有没有初始化）
+ *   1  厂商 ID 不对（SCCB 通了但不是 OV2640，或者模块没供电/时钟）
+ *   2  写寄存器表时 SCCB 出错（超过一半条目写失败）
+ *   3  SCCB 完全不通（查 PA8/PC9 接线、I2C3 是否初始化）
  */
 
 #endif

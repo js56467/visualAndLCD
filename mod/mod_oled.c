@@ -1,33 +1,48 @@
-#include "FreeRTOS.h"
-#include "task.h"
+#include <stdio.h>
 #include "main.h"
-#include "cmsis_os.h"
 #include "i2c.h"
 #include "mod_oled.h"
 #include "mod_oled_font.h"
 
+/* ============================================================
+ * mod_oled.c  ---  SSD1306 128x64 OLED 驱动层
+ *
+ * 接口：I2C1（SCL=PB8、SDA=PB9），7 位地址 0x3C（SA0=0），
+ * HAL 需要 8 位地址 0x78（OLED_ADDR8）。I2C1 外设由 CubeMX 的
+ * MX_I2C1_Init() 初始化，本文件不再初始化 I2C 外设。
+ *
+ * 架构：先在内存镜像 OLED_FrameBuf[8 页][128 列] 上画内容，
+ * 最后调用 OLED_Refresh() 一次性按页刷到屏幕；
+ * 不要在绘图函数逐次刷屏，否则 I2C 慢且容易闪。
+ * 字体：font_8x16 是 8x16 的 ASCII 字库（指针可传 &font_8x16），
+ * 16x16 汉字字库由调用方（如 GB_16 数组）传入。
+ * ============================================================ */
 
-const OLED_Font Font_8x16;
-
+/* 显存镜像：OLED 按“页”组织，每页 8 行像素 × 128 列，
+ * 一个字节对应同一列里的 8 个纵向像素，bit0 在上、bit7 在下 */
 uint8_t OLED_FrameBuf[OLED_PAGES][OLED_WIDTH];  // 显存镜像
 
-/* 存的ascll码 */
+/* 8×16 ASCII 字库对象，外部用 &font_8x16 传给显示函数 */
 const OLED_Font font_8x16 = {8, 16, OLED_ASCLL_8x16Mo};
 
-/* 存的中文  如果要显示其他中文则要另外设定一个数组 写入例如WenDu的汉字内码  然后调用showChinese函数显示出来 */
-static const char ni_hao[] = {0xC4, 0xE3, 0xBA, 0xC3};
-
+/* 发一条 OLED 命令（控制字节 0x00）。
+ * 参数：cmd  命令字节；返回：无 */
 void OLED_WriteCmd(uint8_t cmd) {
     uint8_t buf[2] = {OLED_CMD, cmd};
     HAL_I2C_Master_Transmit(&hi2c1, OLED_ADDR8, buf, 2, 100);
 }
 
+/* 发一个 OLED 数据字节（控制字节 0x40）。
+ * 参数：dat  数据字节；返回：无 */
 void OLED_WriteData(uint8_t dat) {
     uint8_t buf[2] = {OLED_DAT, dat};
     HAL_I2C_Master_Transmit(&hi2c1, OLED_ADDR8, buf, 2, 100);
 }
 
-// 连续写一页(≤128字节)数据：0x40 + N 个数据，一次事务
+/* 连续写一页数据：0x40 + N 个数据，一次 I2C 事务发完。
+ * 参数：dat  数据缓冲（长度至少 len）；
+ *       len  字节数，最大 128（内部静态缓冲 129 字节）；
+ * 返回：无 */
 void OLED_WriteDataBuf(uint8_t *dat, uint16_t len) {
     static uint8_t buf[129];
     buf[0] = OLED_DAT;
@@ -36,6 +51,7 @@ void OLED_WriteDataBuf(uint8_t *dat, uint16_t len) {
 }
 
 
+// 清空显存镜像并立即刷屏（全屏熄灭）
 void OLED_Clear(void) {
     memset(OLED_FrameBuf, 0x00, sizeof(OLED_FrameBuf));  // 清显存
     OLED_Refresh();                                      // 刷上屏
@@ -101,6 +117,7 @@ void OLED_Init(void) {
 }
 
 // 把整块显存刷到 OLED（页寻址，逐页写 128 字节）
+// 每页流程：0xB0+page 选页 -> 0x00/0x10 列地址归零 -> 一次 I2C 事务写 128 字节显存
 void OLED_Refresh(void) {
     for (uint8_t page = 0; page < OLED_PAGES; page++) {
         OLED_WriteCmd(0xB0 + page);
@@ -112,7 +129,12 @@ void OLED_Refresh(void) {
 
 
 
-// 在 (x, page) 显示一个字符。x=列(0~127)，page=页(0~7)
+/* 在 (x, page) 显示一个字符（只改显存，不刷屏，需要立即看到要再调 OLED_Refresh()）。
+ * 参数：x    列坐标 0~127；
+ *       page 页坐标 0~7（每页 8 行，8x16 字库占 2 页）；
+ *       ch   可打印 ASCII 字符（字库从 0x20 空格开始存）；
+ *       font 字库指针，可传 &font_8x16。
+ * 返回：无 */
 void OLED_ShowChar(uint8_t x, uint8_t page, uint8_t ch, const OLED_Font *font) {
     uint8_t pages = font->height / 8;                 // 占几页
     const uint8_t *glyph =
@@ -124,13 +146,38 @@ void OLED_ShowChar(uint8_t x, uint8_t page, uint8_t ch, const OLED_Font *font) {
 
 
 
-void OLED_ShowString(uint8_t x, uint8_t page, const char *s, const OLED_Font *font) {
+/* 在 (x, page) 开始显示一串 ASCII 字符串，只写显存不刷屏。
+ * 参数：x    起始列 0~127；
+ *       page 起始页 0~7；
+ *       s    以 '\0' 结尾的 ASCII 字符串；
+ *       font 字库指针；
+ * 返回：无。
+ * 要一次写多行时用它，最后统一调一次 OLED_Refresh()，
+ * 避免每行都刷一遍整屏（100kHz I2C 一次整屏刷新约 100ms）。 */
+void OLED_ShowStringNoRefresh(uint8_t x, uint8_t page, const char *s, const OLED_Font *font) {
     while (*s) { OLED_ShowChar(x, page, (uint8_t)*s++, font); x += font->width; }
+}
+
+/* 在 (x, page) 开始显示一串 ASCII 字符串（按字符宽度右移），写完自动刷屏一次。
+ * 参数：x    起始列 0~127；
+ *       page 起始页 0~7；
+ *       s    以 '\0' 结尾的 ASCII 字符串；
+ *       font 字库指针；
+ * 返回：无 */
+void OLED_ShowString(uint8_t x, uint8_t page, const char *s, const OLED_Font *font) {
+    OLED_ShowStringNoRefresh(x, page, s, font);
 	OLED_Refresh();
 }
 
 
 
+/* 在 (x, page) 显示一个有符号十进制整数（sprintf 转字符串后经 OLED_ShowString，
+ * 会自动刷屏）。
+ * 参数：x    起始列 0~127；
+ *       page 起始页 0~7；
+ *       num  要显示的有符号整数；
+ *       font 字库指针；
+ * 返回：无 */
 void OLED_ShowNum(uint8_t x, uint8_t page, int32_t num, const OLED_Font *font) {
     char buf[12];
     sprintf(buf, "%d", num);
@@ -140,9 +187,13 @@ void OLED_ShowNum(uint8_t x, uint8_t page, int32_t num, const OLED_Font *font) {
 }
 
 
-// 显示一个 16×16 汉字（page 填偶数 0/2/4/6）
-// cn: 指向汉字 GBK 内码的 2 个字节
-// hz: 字库数组首地址；count: 字库里的汉字个数
+/* 显示一个 16×16 汉字（只改显存，不自动刷屏）。
+ * 参数：x    列坐标 0~127；
+ *       page 页坐标，填偶数 0/2/4/6（占 2 页）；
+ *       cn   指向汉字 GBK 内码的 2 个字节；
+ *       hz   汉字字库数组首地址；
+ *       count 字库里的汉字个数；
+ * 返回：无 */
 void OLED_ShowChinese(uint8_t x, uint8_t page, const char *cn,
                       const typFNT_GB16 *hz, uint16_t count)
 {
@@ -161,7 +212,13 @@ void OLED_ShowChinese(uint8_t x, uint8_t page, const char *cn,
 	OLED_Refresh();
 }
 
-// 显示一串汉字（GBK 编码，每个汉字 2 字节，列号每次 +16）
+/* 显示一串汉字（GBK 编码，每个汉字 2 字节，列号每次 +16），写完自动刷屏。
+ * 参数：x    起始列 0~127；
+ *       page 起始页（偶数 0/2/4/6）；
+ *       s    GBK 字符串；
+ *       hz   汉字字库数组首地址；
+ *       count 字库里的汉字个数；
+ * 返回：无 */
 void OLED_ShowChineseStr(uint8_t x, uint8_t page, const char *s,
                          const typFNT_GB16 *hz, uint16_t count)
 {
@@ -171,29 +228,4 @@ void OLED_ShowChineseStr(uint8_t x, uint8_t page, const char *s,
         x += 16;   // 16×16 一个汉字宽 16 像素
     }
 	OLED_Refresh();
-}
-
-
-
-
-
-
-
-
-
-
-
-void OLED_Task(void *params) {
-    OLED_Init();
-    OLED_ShowString(0, 0, "Hello F4!", &font_8x16);   // 写显存
-    OLED_ShowNum(0, 2, 12345, &font_8x16);            // 写显存
-    OLED_Refresh();                                    // ★ 加这句，把字刷上屏
-	
-    while (1) {
-        vTaskDelay(1000);
-        // 以后要改显示内容：先改显存，再 OLED_Refresh()
-		OLED_Clear();
-		OLED_ShowString(0, 6, "Hello F4!", &font_8x16);
-		OLED_ShowChineseStr(0, 0, ni_hao, GB_16, sizeof(GB_16) / sizeof(GB_16[0]));
-    }
 }

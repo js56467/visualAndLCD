@@ -22,8 +22,13 @@
 #define SCCB_ADDR8          0x60U       /* 0x30 << 1 */
 #define SCCB_TIMEOUT        100U
 
-/* 返回 0 = 成功，1 = 失败 */
+/* 写一个 8 位寄存器。
+ * 参数：reg 寄存器地址；val 写入值；
+ * 返回：0 = 成功，1 = 连续 SCCB_RETRY 次均失败 */
 uint8_t bsp_sccb_write_reg(uint8_t reg, uint8_t val);
+/* 读一个 8 位寄存器。
+ * 参数：reg 寄存器地址；val 输出指针（1 字节，不能为 NULL）；
+ * 返回：0 = 成功，1 = 入参为空或连续 SCCB_RETRY 次均失败 */
 uint8_t bsp_sccb_read_reg(uint8_t reg, uint8_t *val);
 
 #endif
