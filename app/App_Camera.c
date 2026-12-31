@@ -23,12 +23,28 @@ void App_camera_Task(void* params){
      *    HAL_Delay()，必须等调度器启动后才能正常延时。 */
     mod_st7789_init();
 
-    /* 2) 初始化摄像头。失败时整屏刷成纯色作为错误码：
+    /* 2) 初始化摄像头。断电重连后模块偶尔第一次 SCCB 读不到 ID，
+     *    先重试 5 次（每次之间等 300ms），别一次失败就直接红屏死等。
+     *    全部失败才整屏刷纯色作为错误码：
      *      红色   = 3 : SCCB 无应答，传感器完全没反应
-     *      黄色   = 1 : SCCB 正常但厂商 ID 不是 0x7FA2（可能缺 XCLK？）
+     *      黄色   = 1 : SCCB 正常但厂商 ID 不是 0x7FA2
      *      品红   = 2 : 寄存器表写到一半失败
      */
-    ret = mod_ov2640_init();
+    {
+        uint8_t attempt;
+        ret = 3U;
+        for (attempt = 0U; attempt < 5U; attempt++)
+        {
+            ret = mod_ov2640_init();
+            if (ret == 0U) { break; }
+            printf("[CAM] ov2640 init fail ret=%u (attempt %u/5)\r\n",
+                   (unsigned)ret, (unsigned)(attempt + 1U));
+            if (attempt < 4U)
+            {
+                vTaskDelay(pdMS_TO_TICKS(300U));
+            }
+        }
+    }
     if (ret != 0U)
     {
         if (ret == 1U)      { mod_st7789_fill(ST7789_YELLOW);  }
@@ -66,16 +82,22 @@ void App_camera_Task(void* params){
                 {
 					//有红色物体使能 没有红色物体失能 防止到中间了还在延续上一次速度继续转
 					//mod_motor_enable(1);
-					//mod_motor_enable(1);
+					//mod_motor_enable(2);
 					
                     mod_vision_draw_box((uint16_t)(CAM_POS_X + bx),
                                         (uint16_t)(CAM_POS_Y + by),
                                         bw, bh, ST7789_GREEN);
+					
                 //写队列
-                xQueueSend(g_xQueueCamera_Red_Pos, &red_pos, 0);
-                }
+					xQueueOverwrite(g_xQueueCamera_Red_Pos, &red_pos);
+                }else{
 				  //mod_motor_disable(1);
 				  //mod_motor_disable(2);
+					//没物体速度为0
+                    mod_motor_setvel(1,0,0,10);
+                    mod_motor_setvel(2,0,0,10);
+					
+				}
             }
 #endif
         }

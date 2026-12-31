@@ -20,10 +20,12 @@ void App_Motor_Task(void *params){
 	while(1){
 	//读队列
 	xQueueReceive(g_xQueueCamera_Red_Pos, &Receive_Red_Pos, portMAX_DELAY);
-	OLED_ShowNum(0U, 0U, Receive_Red_Pos.fx,&font_8x16);
-	OLED_ShowNum(0U, 2U, Receive_Red_Pos.fy,&font_8x16);
+	//OLED_ShowNum(0U, 0U, Receive_Red_Pos.fx,&font_8x16);
+	//OLED_ShowNum(0U, 2U, Receive_Red_Pos.fy,&font_8x16);
 	mod_motor_pid_control(&Receive_Red_Pos.fx,&Receive_Red_Pos.fy);
-	OLED_Clear();
+
+		
+	//OLED_Clear();
 
 	}
 }

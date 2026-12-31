@@ -256,7 +256,8 @@ uint8_t mod_vision_find_red(uint16_t *fx, uint16_t *fy,
         uint16_t nruns = 0U;
         uint16_t x = 0U;
 
-        /* 1) 扫出本行所有红色段，同时统计段内颜色和 */
+        /* 1) 扫出本行所有红色段，同时统计段内颜色和；
+         *    连续红像素不足 VIS_RUN_MIN 个的短段直接丢弃（滤小噪点） */
         while ((x < (uint16_t)CAM_W) && (nruns < (uint16_t)VIS_MAX_RUNS))
         {
             uint16_t x0;
@@ -278,6 +279,13 @@ uint8_t mod_vision_find_red(uint16_t *fx, uint16_t *fy,
                 sb = (uint16_t)(sb + (uint16_t)vis_b8(p));
                 x++;
             }
+            total += (uint32_t)(uint16_t)(x - x0);
+
+            /* 连续红像素不够 VIS_RUN_MIN 个：当噪声丢弃，不建段 */
+            if ((uint16_t)(x - x0) < (uint16_t)VIS_RUN_MIN)
+            {
+                continue;
+            }
             s_cur[nruns].x0 = x0;
             s_cur[nruns].x1 = (uint16_t)(x - 1U);
             s_cur[nruns].comp = 0xFFFFU;
@@ -285,7 +293,6 @@ uint8_t mod_vision_find_red(uint16_t *fx, uint16_t *fy,
             s_cur[nruns].sg = sg;
             s_cur[nruns].sb = sb;
             nruns++;
-            total += (uint32_t)(uint16_t)(x - x0);
         }
 
         /* 2) 本行开始：所有活动根块标记"未出现" */

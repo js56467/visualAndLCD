@@ -258,20 +258,24 @@ uint8_t mod_ov2640_init(void)
     uint32_t cnt3;
 
     /* 1) 上电时序：PWDN/RST 引脚由 CubeMX gpio.c 配置为输出，
-     *    这里只按官方驱动给电平和延时。 */
+     *    这里只按官方驱动给电平和延时。
+     *    延时比官方推荐放宽很多：断电重连后模块 3.3V 建立、
+     *    板载 24MHz 晶振起振、内部 LDO 稳定都需要时间，
+     *    之前这里只有 10ms，偶发 SCCB 读不到 ID（红屏）。 */
     HAL_GPIO_WritePin(OV2640_PWDN_PORT, OV2640_PWDN_PIN, GPIO_PIN_SET);
+    HAL_Delay(20U);                                                          /* 先掉电放残电 */
     HAL_GPIO_WritePin(OV2640_PWDN_PORT, OV2640_PWDN_PIN, GPIO_PIN_RESET);   /* 上电 */
-    HAL_Delay(10U);
+    HAL_Delay(50U);
 
     HAL_GPIO_WritePin(OV2640_RST_PORT, OV2640_RST_PIN, GPIO_PIN_RESET);     /* 复位 */
-    HAL_Delay(10U);
+    HAL_Delay(20U);
     HAL_GPIO_WritePin(OV2640_RST_PORT, OV2640_RST_PIN, GPIO_PIN_SET);       /* 运行 */
-    HAL_Delay(10U);
+    HAL_Delay(50U);
 
     /* 2) 软复位，必须先回到 sensor bank */
     (void)bsp_sccb_write_reg(0xFFU, 0x01U);
     (void)bsp_sccb_write_reg(0x12U, 0x80U);
-    HAL_Delay(120U);   /* 软复位后多等一会儿，官方是 50ms，这里放宽 */
+    HAL_Delay(200U);   /* 软复位后多等一会儿，官方是 50ms，这里放宽 */
 
     /* 3) 读 ID。这一步失败说明 SCCB 完全不通，后面全白搭 */
     ret = mod_ov2640_read_id(&mid, &pid);

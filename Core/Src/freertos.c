@@ -109,9 +109,9 @@ void MX_FREERTOS_Init(void) {
   /* add threads, ... */
 	/* camera: DCMI capture + ST7789 preview. 1024 words stack (~4K). */
 	//xTaskCreate(camera_task, "camera", 1024, NULL, 2, NULL);
-	xTaskCreate(mod_motor_task, "camera", 1024, NULL, 2, NULL);
-		//xTaskCreate(App_Motor_Task, "camera", 1024, NULL, 2, NULL);
-		//xTaskCreate(App_camera_Task, "camera", 1024, NULL, 2, NULL);
+	//xTaskCreate(mod_motor_task, "camera", 1024, NULL, 2, NULL);
+		xTaskCreate(App_Motor_Task, "camera", 1024, NULL, 2, NULL);
+		xTaskCreate(App_camera_Task, "camera", 1024, NULL, 2, NULL);
   /* USER CODE END RTOS_THREADS */
 
   /* USER CODE BEGIN RTOS_EVENTS */

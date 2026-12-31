@@ -13,7 +13,8 @@ extern const OLED_Font font_8x16;
 
 volatile int Motor1_NowPosition = 0;
 volatile int Motor2_NowPosition = 0;
-volatile uint8_t Position_IntFlag = 0; //位置中断标志位，1表示收到位置数据，0表示未收到
+volatile uint8_t Position_IntFlag1 = 0; //位置中断标志位，1表示收到位置数据，0表示未收到
+volatile uint8_t Position_IntFlag2 = 0; //位置中断标志位，1表示收到位置数据，0表示未收到
 
 static uint8_t s_cmd[EMM_CMD_MAX];   /* 全局发送缓冲，避免占栈 */
 volatile static float Motor1_Init_Angle=0;
@@ -45,7 +46,7 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan){
 				if(RxData[1]==0x01){
 				Motor1_NowPosition=-Motor1_NowPosition;
 				}
-                Position_IntFlag = 1; //设置位置中断标志位
+                Position_IntFlag1 = 1; //设置位置中断标志位
 				Motor1_Init_Angle = (float)Motor1_NowPosition * 360.0f / 65536.0f;   /* -360 ~ +360° */
 				
             }
@@ -61,7 +62,7 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan){
 				if(RxData[1]==0x01){
 				Motor2_NowPosition=-Motor2_NowPosition;
 				}
-                Position_IntFlag = 1; //设置位置中断标志位
+                Position_IntFlag2 = 1; //设置位置中断标志位
 				Motor2_Init_Angle = (float)Motor2_NowPosition * 360.0f / 65536.0f;   /* -360 ~ +360° */
 				
             }
@@ -193,7 +194,7 @@ mod_emm_send(addr,0x0A,p,1);
 void mod_motor_rotateangle(uint8_t addr,int angle){
 uint8_t p[10]={0};
 uint32_t pulses=0;
-if(angle<0){p[0]=0x00;} if(angle>=0) {p[0]=0x01;};  //负正转 负逆转
+if(angle<0){angle=-angle;p[0]=0x00;} else if(angle>=0) {p[0]=0x01;};  //负正转 负逆转
 pulses = (uint32_t)(angle * 3200.0f / 360.0f + 0.5f);
 
 //速度固定为10 
@@ -221,9 +222,13 @@ mod_emm_send(addr,0x36,0,0);
  * 参数：无；返回：无 */
 void mod_motor_init(void){
     bsp_motor_can_init();
+	vTaskDelay(1);
     mod_motor_disable(1);
+	vTaskDelay(1);
     mod_motor_enable(1);
+	vTaskDelay(1);
     mod_motor_disable(2);
+	vTaskDelay(1);
     mod_motor_enable(2);
 }
 
@@ -236,36 +241,72 @@ uint16_t now_x=*fx,now_y=*fy;
 static int16_t error_x0=0,error_x1=0,errorint_x=0,error_y0=0,error_y1=0,errorint_y=0;
 static int16_t output_x=0,output_y=0;
 
-static float Kp=0.1f,ki=0.01f,Kd=0.001f; //比例系数
+static float Kpx=0.1f,kix=0.01f,Kdx=0.001f,  Kpy=0.1f,kiy=0.01f,Kdy=0.001f; //比例系数
 
+//对x轴进行pid计算
 error_x1=error_x0; //上一次的偏差
 error_x0=target_x-now_x; //这一次的偏差
 errorint_x+=error_x0;//误差求和
 
-output_x=Kp*error_x0+ki*errorint_x+Kd*(error_x0-error_x1); 
+//对y轴进行pid计算
+error_y1=error_y0; //上一次的偏差
+error_y0=target_y-now_y; //这一次的偏差
+errorint_y+=error_y0;//误差求和
+
+output_x=Kpx*error_x0+kix*errorint_x+Kdx*(error_x0-error_x1); 
+output_y=Kpy*error_y0+kiy*errorint_y+Kdy*(error_y0-error_y1); 
 
  //积分限幅
+ //对x
  if(errorint_x>100) errorint_x=100;
  if(errorint_x<-100) errorint_x=-100;
- OLED_ShowNum(0,4,output_x,&font_8x16);  //得到output_x属于-15-15之间
+ //对y
+ if(errorint_y>100) errorint_y=100;
+ if(errorint_y<-100) errorint_y=-100;
+ //OLED_ShowNum(0,4,output_x,&font_8x16);  //得到output_x属于-15-15之间
+ //OLED_ShowNum(0,6,output_y,&font_8x16);  //得到output_y属于-15-15之间
 	
-	//设置速度最大为5
-	if(output_x>5){
-	output_x=5;
-	}else if(output_x<-5){
-	output_x=-5;
+	//设置速度最大为2
+	if(output_x>2){
+	output_x=2;
+	}else if(output_x<-2){
+	output_x=-2;
+	}
+	if(output_y>2){
+	output_y=2;
+	}else if(output_y<-2){
+	output_y=-2;
 	}
 	
-    //对管x轴电机进行控制
-    if(output_x>0){
-        mod_motor_setvel(1,1,output_x,10); //反转
-    }else if(output_x<0){
-        mod_motor_setvel(1,0,-output_x,10); //正转
+    //先判断是不是在中心点附近 如果在中心点附近就不转动电机 直接速度为0
+		if((*fx>=(OV2640_OUT_W/2-5)&&*fx<=(OV2640_OUT_W/2+5)))
+		{
+			output_x=0;
+			mod_motor_setvel(1,0,0,10);
+		 }
+		else if (*fy>=(OV2640_OUT_H/2-5)&&*fy<=(OV2640_OUT_H/2+5)){
+		output_y=0;
+		mod_motor_setvel(2,0,0,10);
+		}
+        else {
+        //入果不在中心点的话进行控制
+
+        //对管x轴电机进行控制
+        if(output_x>=0){
+            mod_motor_setvel(1,0,output_x,10); 
+        }else if(output_x<=0){
+            mod_motor_setvel(1,1,-output_x,10); 
+        }
+        
+        //对管x轴电机进行控制
+        if(output_y>=0){
+            mod_motor_setvel(2,1,output_y,10); 
+        }else if(output_y<=0){
+            mod_motor_setvel(2,0,-output_y,10); 
+        }
     }
+ }
 
-
-
-}
 
 
 
@@ -276,16 +317,18 @@ output_x=Kp*error_x0+ki*errorint_x+Kd*(error_x0-error_x1);
  * 返回：无（死循环，不会返回）。 */
 void mod_motor_task(void *params){
     mod_motor_init();
-	mod_motor_rotateangle(0x01,20);
+	mod_motor_rotateangle(0x01,-20);
+	mod_motor_rotateangle(0x02,-20);
 	vTaskDelay(2000);
     while(1){
 		mod_motor_readpos_sendcmd(1); //发一次电机回一次
-        if(Position_IntFlag==1){
+		mod_motor_readpos_sendcmd(2); //发一次电机回一次
+        if(Position_IntFlag1==1){
 			//OLED_Clear();
            OLED_ShowNum(0,0,Motor1_Init_Angle,&font_8x16);
 			//写入角度  eeprom进行回到初始值失败 因为读位置初始值永远为电机内部的0 所以每次都要手动设置位置 加上eeprom擦除次数有限
             //mod_at24c256_write(MOTOR1_INIT_POS_ADD,(uint8_t*)&Motor1_Init_Angle,sizeof(Motor1_Init_Angle));
-            Position_IntFlag=0; //清除标志位
+            Position_IntFlag1=0; //清除标志位
         }
 	    //mod_motor_setvel(1,1,1,10);
 		vTaskDelay(50);

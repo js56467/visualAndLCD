@@ -43,3 +43,7 @@ desktop.ini
 _bak/
 bak/
 backup/
+
+# local artifacts (build log / nested clone)
+MDK-ARM/build.log
+/Visual_Platform_Project/
